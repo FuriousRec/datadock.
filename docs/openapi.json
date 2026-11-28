@@ -196,7 +196,7 @@
               "type": "string",
               "format": "date"
             },
-            "description": "Inclusive ISO start date; default 0001-01-01"
+            "description": "Inclusive ISO date between 0001-01-01 and 9999-12-31. Out-of-range years and reversed ranges return 400."
           },
           {
             "name": "to",
@@ -205,7 +205,7 @@
               "type": "string",
               "format": "date"
             },
-            "description": "Inclusive ISO end date; default 9999-12-31"
+            "description": "Inclusive ISO date between 0001-01-01 and 9999-12-31. Out-of-range years and reversed ranges return 400."
           },
           {
             "name": "category",
@@ -318,7 +318,7 @@
               "type": "string",
               "format": "date"
             },
-            "description": "Inclusive ISO start date; default 0001-01-01"
+            "description": "Inclusive ISO date between 0001-01-01 and 9999-12-31. Out-of-range years and reversed ranges return 400."
           },
           {
             "name": "to",
@@ -327,7 +327,7 @@
               "type": "string",
               "format": "date"
             },
-            "description": "Inclusive ISO end date; default 9999-12-31"
+            "description": "Inclusive ISO date between 0001-01-01 and 9999-12-31. Out-of-range years and reversed ranges return 400."
           }
         ],
         "responses": {
@@ -374,7 +374,7 @@
               "type": "string",
               "format": "date"
             },
-            "description": "Inclusive ISO start date; default 0001-01-01"
+            "description": "Inclusive ISO date between 0001-01-01 and 9999-12-31. Out-of-range years and reversed ranges return 400."
           },
           {
             "name": "to",
@@ -383,7 +383,7 @@
               "type": "string",
               "format": "date"
             },
-            "description": "Inclusive ISO end date; default 9999-12-31"
+            "description": "Inclusive ISO date between 0001-01-01 and 9999-12-31. Out-of-range years and reversed ranges return 400."
           }
         ],
         "responses": {
@@ -435,7 +435,7 @@
               "type": "string",
               "format": "date"
             },
-            "description": "Inclusive ISO start date; default 0001-01-01"
+            "description": "Inclusive ISO date between 0001-01-01 and 9999-12-31. Out-of-range years and reversed ranges return 400."
           },
           {
             "name": "to",
@@ -444,7 +444,7 @@
               "type": "string",
               "format": "date"
             },
-            "description": "Inclusive ISO end date; default 9999-12-31"
+            "description": "Inclusive ISO date between 0001-01-01 and 9999-12-31. Out-of-range years and reversed ranges return 400."
           },
           {
             "name": "category",
@@ -493,7 +493,7 @@
               "type": "string",
               "format": "date"
             },
-            "description": "Inclusive ISO start date; default 0001-01-01"
+            "description": "Inclusive ISO date between 0001-01-01 and 9999-12-31. Out-of-range years and reversed ranges return 400."
           },
           {
             "name": "to",
@@ -502,7 +502,7 @@
               "type": "string",
               "format": "date"
             },
-            "description": "Inclusive ISO end date; default 9999-12-31"
+            "description": "Inclusive ISO date between 0001-01-01 and 9999-12-31. Out-of-range years and reversed ranges return 400."
           },
           {
             "name": "category",

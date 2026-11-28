@@ -71,7 +71,9 @@ Use `curl.exe` in Windows PowerShell if `curl` resolves to a PowerShell alias.
 
 ## API
 
-Every `/api/v1/*` endpoint requires `X-API-Key`. Dates are inclusive ISO dates.
+Every `/api/v1/*` endpoint requires `X-API-Key`. Date filters are inclusive ISO
+dates from `0001-01-01` through `9999-12-31`, matching the CSV contract. Out-of-range
+years and reversed ranges return `400` before querying the database.
 
 | Method | Route | Purpose |
 |---|---|---|

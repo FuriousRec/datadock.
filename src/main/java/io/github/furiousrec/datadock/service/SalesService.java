@@ -260,6 +260,13 @@ public class SalesService {
     }
 
     private static void checkRange(LocalDate from, LocalDate to) {
+        // Match the four-digit, positive-year CSV contract before binding dates
+        // to JDBC. Extreme LocalDate values can exceed PostgreSQL's date range.
+        if (from.getYear() < 1 || from.getYear() > 9999
+                || to.getYear() < 1 || to.getYear() > 9999) {
+            throw new IllegalArgumentException(
+                    "from and to must be between 0001-01-01 and 9999-12-31.");
+        }
         if (from.isAfter(to)) throw new IllegalArgumentException("from must not be after to.");
     }
 

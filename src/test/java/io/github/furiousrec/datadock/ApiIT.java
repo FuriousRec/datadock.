@@ -504,6 +504,25 @@ class ApiIT {
     }
 
     @Test
+    void validatesDateBoundsForSalesAndEveryAnalyticsRoute() throws Exception {
+        assertEquals(201, upload(CSV).statusCode());
+        for (String route : java.util.List.of("/api/v1/sales", "/api/v1/analytics/summary",
+                "/api/v1/analytics/daily", "/api/v1/analytics/categories", "/api/v1/analytics/products")) {
+            for (String date : java.util.List.of("0000-01-01", "-0001-01-01",
+                    "%2B10000-01-01", "%2B999999999-01-01")) {
+                // Equal endpoints isolate year validation from reversed-range checks.
+                var invalid = get(route + "?from=" + date + "&to=" + date, true);
+                assertEquals(400, invalid.statusCode(), route + ": " + invalid.body());
+                assertTrue(invalid.body().contains("0001-01-01 and 9999-12-31"), invalid.body());
+            }
+            assertEquals(400, get(route + "?to=%2B999999999-01-01", true).statusCode());
+            assertEquals(400, get(route + "?from=0000-01-01", true).statusCode());
+            // The inclusive endpoints remain valid, and defaults still include modern sales.
+            assertEquals(200, get(route + "?from=0001-01-01&to=9999-12-31", true).statusCode());
+        }
+    }
+
+    @Test
     void protectsApiAndValidatesQueries() throws Exception {
         assertEquals(401, get("/api/v1/sales", false).statusCode());
         assertEquals(400, get("/api/v1/sales?size=101", true).statusCode());
