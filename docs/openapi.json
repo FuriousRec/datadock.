@@ -328,6 +328,16 @@
               "format": "date"
             },
             "description": "Inclusive ISO date between 0001-01-01 and 9999-12-31. Out-of-range years and reversed ranges return 400."
+          },
+          {
+            "name": "importId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional import batch UUID. Filters sales before aggregation; an unknown UUID produces zero summary totals or an empty grouped list."
           }
         ],
         "responses": {
@@ -384,6 +394,16 @@
               "format": "date"
             },
             "description": "Inclusive ISO date between 0001-01-01 and 9999-12-31. Out-of-range years and reversed ranges return 400."
+          },
+          {
+            "name": "importId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional import batch UUID. Filters sales before aggregation; an unknown UUID produces zero summary totals or an empty grouped list."
           }
         ],
         "responses": {
@@ -456,6 +476,16 @@
               "maxLength": 80
             },
             "description": "Optional case-sensitive exact category match; surrounding whitespace is stripped"
+          },
+          {
+            "name": "importId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional import batch UUID. Filters sales before aggregation; an unknown UUID produces zero summary totals or an empty grouped list."
           }
         ],
         "responses": {
@@ -523,6 +553,16 @@
               "maximum": 100,
               "default": 10
             }
+          },
+          {
+            "name": "importId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional import batch UUID. Filters sales before aggregation; an unknown UUID produces zero summary totals or an empty grouped list."
           }
         ],
         "responses": {

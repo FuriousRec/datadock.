@@ -38,6 +38,13 @@ so the sales endpoint also supports an optional `(soldAt, id)` keyset cursor. Th
 avoids duplicates and gaps caused by rows inserted before the current position; clients
 still need to retain the last returned cursor and restart if their filter changes.
 
+Analytics accept the same optional import UUID as sales browsing. PostgreSQL
+applies the bound `import_id = ?` predicate before grouping and ranking, so
+uploads with overlapping dates, categories and SKUs remain independently
+auditable. The existing `sale(import_id)` index supports this filter; no schema
+migration is needed. An unknown UUID is an empty selection, yielding zero
+summary totals or empty grouped lists rather than a provenance lookup error.
+
 ## Authentication boundary
 
 One shared API key protects a single-tenant portfolio instance. This is not user login,

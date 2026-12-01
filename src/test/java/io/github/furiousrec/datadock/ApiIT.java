@@ -451,6 +451,77 @@ class ApiIT {
         assertEquals(cursor.body(), combined.body());
     }
 
+    @Test
+    void scopesEveryAnalyticsAggregateToOneImport() throws Exception {
+        var importId = uploadOverlappingBatches();
+        String scope = "?importId=" + importId;
+        var expected = java.util.Map.of(
+                "summary", "{\"rows\":2,\"units\":3,\"revenue\":298.80,\"currency\":\"EUR\"}",
+                "daily", "[{\"date\":\"2026-09-01\",\"rows\":1,\"units\":2,\"revenue\":99.80},"
+                        + "{\"date\":\"2026-09-02\",\"rows\":1,\"units\":1,\"revenue\":199.00}]",
+                "categories", "[{\"category\":\"Displays\",\"units\":1,\"revenue\":199.00},"
+                        + "{\"category\":\"Accessories\",\"units\":2,\"revenue\":99.80}]",
+                "products", "[{\"sku\":\"B\",\"rows\":1,\"units\":1,\"revenue\":199.00},"
+                        + "{\"sku\":\"A\",\"rows\":1,\"units\":2,\"revenue\":99.80}]");
+        for (var entry : expected.entrySet()) {
+            var response = get("/api/v1/analytics/" + entry.getKey() + scope, true);
+            assertEquals(200, response.statusCode(), response.body());
+            assertEquals(entry.getValue(), response.body());
+        }
+        var unfiltered = get("/api/v1/analytics/summary", true);
+        assertEquals(200, unfiltered.statusCode());
+        assertEquals("{\"rows\":4,\"units\":9,\"revenue\":363.80,\"currency\":\"EUR\"}",
+                unfiltered.body());
+    }
+
+    @Test
+    void combinesAnalyticsImportScopeWithDatesCategoriesAndRankingLimit() throws Exception {
+        uploadOverlappingBatches();
+        var secondId = database.queryForObject(
+                "SELECT import_id FROM sale WHERE sku = 'C'", java.util.UUID.class);
+        String scope = "?importId=" + secondId;
+        // Filtering must happen before aggregation and before the top-one limit:
+        // the global leader B belongs to the other upload.
+        var products = get("/api/v1/analytics/products" + scope + "&limit=1", true);
+        assertEquals(200, products.statusCode());
+        assertEquals("[{\"sku\":\"A\",\"rows\":1,\"units\":5,\"revenue\":50.00}]", products.body());
+        for (String route : java.util.List.of("daily", "products")) {
+            var filtered = get("/api/v1/analytics/" + route + scope
+                    + "&from=2026-09-02&to=2026-09-02&category=Displays", true);
+            assertEquals(200, filtered.statusCode());
+            assertTrue(filtered.body().contains("\"revenue\":15.00"), filtered.body());
+            var outsideCategory = get("/api/v1/analytics/" + route + scope
+                    + "&from=2026-09-02&to=2026-09-02&category=Accessories", true);
+            assertEquals(200, outsideCategory.statusCode());
+            assertEquals("[]", outsideCategory.body());
+        }
+        var summary = get("/api/v1/analytics/summary" + scope
+                + "&from=2026-09-02&to=2026-09-02", true);
+        assertEquals(200, summary.statusCode());
+        assertEquals("{\"rows\":1,\"units\":1,\"revenue\":15.00,\"currency\":\"EUR\"}", summary.body());
+        var categories = get("/api/v1/analytics/categories" + scope
+                + "&from=2026-09-02&to=2026-09-02", true);
+        assertEquals(200, categories.statusCode());
+        assertEquals("[{\"category\":\"Displays\",\"units\":1,\"revenue\":15.00}]", categories.body());
+    }
+
+    @Test
+    void handlesMissingInvalidAndUnauthenticatedAnalyticsImportScopes() throws Exception {
+        uploadOverlappingBatches();
+        for (String route : java.util.List.of("summary", "daily", "categories", "products")) {
+            String path = "/api/v1/analytics/" + route;
+            var missing = get(path + "?importId=00000000-0000-0000-0000-000000000000", true);
+            assertEquals(200, missing.statusCode());
+            if (route.equals("summary")) {
+                assertEquals("{\"rows\":0,\"units\":0,\"revenue\":0,\"currency\":\"EUR\"}", missing.body());
+            } else {
+                assertEquals("[]", missing.body());
+            }
+            assertEquals(400, get(path + "?importId=not-a-uuid", true).statusCode());
+            assertEquals(401, get(path + "?importId=00000000-0000-0000-0000-000000000000", false).statusCode());
+        }
+    }
+
     private java.util.UUID uploadOverlappingBatches() throws Exception {
         assertEquals(201, upload(CSV).statusCode());
         assertEquals(201, upload("sold_at,sku,category,quantity,unit_price\n"

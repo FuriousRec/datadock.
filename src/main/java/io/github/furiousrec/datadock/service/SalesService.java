@@ -168,35 +168,43 @@ public class SalesService {
     }
 
     @Transactional(readOnly = true)
-    public Summary summary(LocalDate from, LocalDate to) {
+    public Summary summary(LocalDate from, LocalDate to, UUID importId) {
         checkRange(from, to);
+        String importClause = importId == null ? "" : " AND import_id = ?";
+        List<Object> parameters = new ArrayList<>();
+        parameters.add(from);
+        parameters.add(to);
+        if (importId != null) parameters.add(importId);
         return database.queryForObject("""
                 SELECT COUNT(*) AS rows, COALESCE(SUM(quantity), 0) AS units,
                   COALESCE(SUM(quantity * unit_price), 0) AS revenue
-                FROM sale WHERE sold_at BETWEEN ? AND ?
-                """, (row, index) -> new Summary(row.getLong("rows"), row.getLong("units"),
-                row.getBigDecimal("revenue"), "EUR"), from, to);
+                FROM sale WHERE sold_at BETWEEN ? AND ?%s
+                """.formatted(importClause), (row, index) -> new Summary(row.getLong("rows"), row.getLong("units"),
+                row.getBigDecimal("revenue"), "EUR"), parameters.toArray());
     }
 
     @Transactional(readOnly = true)
     public List<DailySummary> daily(
             LocalDate from,
             LocalDate to,
-            String category) {
+            String category,
+            UUID importId) {
         checkRange(from, to);
         String categoryFilter = normalizeCategory(category);
         String categoryClause = categoryFilter == null ? "" : " AND category = ?";
+        String importClause = importId == null ? "" : " AND import_id = ?";
         List<Object> parameters = new ArrayList<>();
         parameters.add(from);
         parameters.add(to);
         if (categoryFilter != null) parameters.add(categoryFilter);
+        if (importId != null) parameters.add(importId);
 
         return database.query("""
                 SELECT sold_at, COUNT(*) AS rows, SUM(quantity) AS units,
                   SUM(quantity * unit_price) AS revenue
-                FROM sale WHERE sold_at BETWEEN ? AND ?%s
+                FROM sale WHERE sold_at BETWEEN ? AND ?%s%s
                 GROUP BY sold_at ORDER BY sold_at
-                """.formatted(categoryClause), (row, index) -> new DailySummary(
+                """.formatted(categoryClause, importClause), (row, index) -> new DailySummary(
                         row.getObject("sold_at", LocalDate.class),
                         row.getLong("rows"),
                         row.getLong("units"),
@@ -205,14 +213,19 @@ public class SalesService {
     }
 
     @Transactional(readOnly = true)
-    public List<CategorySummary> categories(LocalDate from, LocalDate to) {
+    public List<CategorySummary> categories(LocalDate from, LocalDate to, UUID importId) {
         checkRange(from, to);
+        String importClause = importId == null ? "" : " AND import_id = ?";
+        List<Object> parameters = new ArrayList<>();
+        parameters.add(from);
+        parameters.add(to);
+        if (importId != null) parameters.add(importId);
         return database.query("""
                 SELECT category, SUM(quantity) AS units, SUM(quantity * unit_price) AS revenue
-                FROM sale WHERE sold_at BETWEEN ? AND ?
+                FROM sale WHERE sold_at BETWEEN ? AND ?%s
                 GROUP BY category ORDER BY revenue DESC, category
-                """, (row, index) -> new CategorySummary(row.getString("category"),
-                row.getLong("units"), row.getBigDecimal("revenue")), from, to);
+                """.formatted(importClause), (row, index) -> new CategorySummary(row.getString("category"),
+                row.getLong("units"), row.getBigDecimal("revenue")), parameters.toArray());
     }
 
     @Transactional(readOnly = true)
@@ -220,6 +233,7 @@ public class SalesService {
             LocalDate from,
             LocalDate to,
             String category,
+            UUID importId,
             int limit) {
         checkRange(from, to);
         if (limit < 1 || limit > 100) {
@@ -228,19 +242,21 @@ public class SalesService {
 
         String categoryFilter = normalizeCategory(category);
         String categoryClause = categoryFilter == null ? "" : " AND category = ?";
+        String importClause = importId == null ? "" : " AND import_id = ?";
         List<Object> parameters = new ArrayList<>();
         parameters.add(from);
         parameters.add(to);
         if (categoryFilter != null) parameters.add(categoryFilter);
+        if (importId != null) parameters.add(importId);
         parameters.add(limit);
 
         return database.query("""
                 SELECT sku, COUNT(*) AS rows, SUM(quantity) AS units,
                   SUM(quantity * unit_price) AS revenue
-                FROM sale WHERE sold_at BETWEEN ? AND ?%s
+                FROM sale WHERE sold_at BETWEEN ? AND ?%s%s
                 GROUP BY sku ORDER BY revenue DESC, sku
                 LIMIT ?
-                """.formatted(categoryClause), (row, index) -> new ProductSummary(
+                """.formatted(categoryClause, importClause), (row, index) -> new ProductSummary(
                         row.getString("sku"),
                         row.getLong("rows"),
                         row.getLong("units"),
