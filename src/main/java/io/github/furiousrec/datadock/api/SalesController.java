@@ -59,8 +59,9 @@ public class SalesController {
 
     @GetMapping("/analytics/summary")
     public Summary summary(@RequestParam(defaultValue = "0001-01-01") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(defaultValue = "9999-12-31") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return sales.summary(from, to);
+            @RequestParam(defaultValue = "9999-12-31") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) UUID importId) {
+        return sales.summary(from, to, importId);
     }
 
     @GetMapping("/analytics/daily")
@@ -69,14 +70,16 @@ public class SalesController {
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(defaultValue = "9999-12-31")
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-            @RequestParam(required = false) String category) {
-        return sales.daily(from, to, category);
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) UUID importId) {
+        return sales.daily(from, to, category, importId);
     }
 
     @GetMapping("/analytics/categories")
     public List<CategorySummary> categories(@RequestParam(defaultValue = "0001-01-01") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(defaultValue = "9999-12-31") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return sales.categories(from, to);
+            @RequestParam(defaultValue = "9999-12-31") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) UUID importId) {
+        return sales.categories(from, to, importId);
     }
 
     @GetMapping("/analytics/products")
@@ -86,7 +89,8 @@ public class SalesController {
             @RequestParam(defaultValue = "9999-12-31")
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String category,
+            @RequestParam(required = false) UUID importId,
             @RequestParam(defaultValue = "10") int limit) {
-        return sales.products(from, to, category, limit);
+        return sales.products(from, to, category, importId, limit);
     }
 }

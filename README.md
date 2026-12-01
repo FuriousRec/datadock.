@@ -99,6 +99,14 @@ category and either pagination mode. A valid UUID with no matching rows returns
 `200` with `[]`; malformed UUIDs return `400`. Import metadata remains available
 through `/api/v1/imports/{id}`.
 
+All four analytics endpoints also accept `importId=<UUID>`, for example
+`/api/v1/analytics/summary?importId=<UUID>`. This limits aggregation to the
+selected upload and combines with date filters, exact category filters where
+supported, and the product ranking limit. Omit it to aggregate all imports.
+Unknown UUIDs return zero summary totals or empty grouped lists; malformed UUIDs
+return `400`. This lets you reconcile each upload's revenue without downloading
+its raw sales.
+
 Errors use Problem Details responses: 400 invalid input, 401 missing/incorrect key,
 409 duplicate file, 413 upload too large. Unexpected internal failures return 500
 without application exception details. See [OpenAPI](docs/openapi.json).
