@@ -60,8 +60,9 @@ public class SalesController {
     @GetMapping("/analytics/summary")
     public Summary summary(@RequestParam(defaultValue = "0001-01-01") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(defaultValue = "9999-12-31") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String category,
             @RequestParam(required = false) UUID importId) {
-        return sales.summary(from, to, importId);
+        return sales.summary(from, to, category, importId);
     }
 
     @GetMapping("/analytics/daily")

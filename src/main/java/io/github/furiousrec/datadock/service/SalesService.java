@@ -168,18 +168,21 @@ public class SalesService {
     }
 
     @Transactional(readOnly = true)
-    public Summary summary(LocalDate from, LocalDate to, UUID importId) {
+    public Summary summary(LocalDate from, LocalDate to, String category, UUID importId) {
         checkRange(from, to);
+        String categoryFilter = normalizeCategory(category);
+        String categoryClause = categoryFilter == null ? "" : " AND category = ?";
         String importClause = importId == null ? "" : " AND import_id = ?";
         List<Object> parameters = new ArrayList<>();
         parameters.add(from);
         parameters.add(to);
+        if (categoryFilter != null) parameters.add(categoryFilter);
         if (importId != null) parameters.add(importId);
         return database.queryForObject("""
                 SELECT COUNT(*) AS rows, COALESCE(SUM(quantity), 0) AS units,
                   COALESCE(SUM(quantity * unit_price), 0) AS revenue
-                FROM sale WHERE sold_at BETWEEN ? AND ?%s
-                """.formatted(importClause), (row, index) -> new Summary(row.getLong("rows"), row.getLong("units"),
+                FROM sale WHERE sold_at BETWEEN ? AND ?%s%s
+                """.formatted(categoryClause, importClause), (row, index) -> new Summary(row.getLong("rows"), row.getLong("units"),
                 row.getBigDecimal("revenue"), "EUR"), parameters.toArray());
     }
 
