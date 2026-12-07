@@ -81,7 +81,7 @@ years and reversed ranges return `400` before querying the database.
 | GET | /api/v1/imports | Newest-first import history with `size` and optional `beforeCreatedAt` + `beforeId` cursor |
 | GET | /api/v1/imports/{id} | Resolve an import UUID to its row count, SHA-256 and creation timestamp |
 | GET | /api/v1/sales | `from`, `to`, optional exact `category` and `importId`, `page`/`size`, or stable `afterSoldAt` + `afterId` cursor |
-| GET | /api/v1/analytics/summary | Row count, total units and EUR revenue for `from` / `to` |
+| GET | /api/v1/analytics/summary | Row count, total units and EUR revenue for `from` / `to`, optionally filtered by exact `category` |
 | GET | /api/v1/analytics/daily | Chronological daily rows, units and EUR revenue for `from` / `to`, optionally filtered by exact `category` |
 | GET | /api/v1/analytics/products | Top SKUs by exact EUR revenue for `from` / `to`, with optional exact `category` and bounded `limit` |
 | GET | /api/v1/analytics/categories | Revenue and units grouped by category |
@@ -106,6 +106,13 @@ supported, and the product ranking limit. Omit it to aggregate all imports.
 Unknown UUIDs return zero summary totals or empty grouped lists; malformed UUIDs
 return `400`. This lets you reconcile each upload's revenue without downloading
 its raw sales.
+
+Summary totals support the same optional exact category filter as daily and
+product analytics, for example `/api/v1/analytics/summary?category=Accessories`.
+It is case-sensitive, trims surrounding whitespace and combines with `from`,
+`to` and `importId`. Omit it for totals across all categories; no matches return
+zero rows, units and EUR revenue. Blank categories, labels longer than 80
+characters and internal control characters return `400`.
 
 Errors use Problem Details responses: 400 invalid input, 401 missing/incorrect key,
 409 duplicate file, 413 upload too large. Unexpected internal failures return 500

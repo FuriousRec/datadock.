@@ -522,6 +522,50 @@ class ApiIT {
         }
     }
 
+    @Test
+    void summaryFiltersByExactCategoryAndTrimsSurroundingWhitespace() throws Exception {
+        uploadOverlappingBatches();
+        for (String category : java.util.List.of("Accessories", "%20Accessories%20")) {
+            var response = get("/api/v1/analytics/summary?category=" + category, true);
+            assertEquals(200, response.statusCode());
+            assertEquals("{\"rows\":2,\"units\":7,\"revenue\":149.80,\"currency\":\"EUR\"}",
+                    response.body());
+        }
+        for (String category : java.util.List.of("accessories", "Missing",
+                "Accessories%27%20OR%201%3D1--")) {
+            var response = get("/api/v1/analytics/summary?category=" + category, true);
+            assertEquals(200, response.statusCode());
+            assertEquals("{\"rows\":0,\"units\":0,\"revenue\":0,\"currency\":\"EUR\"}", response.body());
+        }
+        assertEquals(4, database.queryForObject("SELECT COUNT(*) FROM sale", Integer.class));
+    }
+
+    @Test
+    void summaryCombinesCategoryWithImportAndInclusiveDateBounds() throws Exception {
+        var importId = uploadOverlappingBatches();
+        String query = "/api/v1/analytics/summary?category=Accessories&importId=" + importId;
+        var selected = get(query + "&from=2026-09-01&to=2026-09-01", true);
+        assertEquals(200, selected.statusCode());
+        assertEquals("{\"rows\":1,\"units\":2,\"revenue\":99.80,\"currency\":\"EUR\"}", selected.body());
+        var excluded = get(query + "&from=2026-09-02&to=2026-09-02", true);
+        assertEquals(200, excluded.statusCode());
+        assertEquals("{\"rows\":0,\"units\":0,\"revenue\":0,\"currency\":\"EUR\"}", excluded.body());
+        var unfiltered = get("/api/v1/analytics/summary", true);
+        assertEquals(200, unfiltered.statusCode());
+        assertEquals("{\"rows\":4,\"units\":9,\"revenue\":363.80,\"currency\":\"EUR\"}", unfiltered.body());
+    }
+
+    @Test
+    void summaryCategoryValidationAndAuthenticationMatchOtherAnalytics() throws Exception {
+        for (String category : java.util.List.of("%20", "x".repeat(81), "Access%0Aories")) {
+            var invalid = get("/api/v1/analytics/summary?category=" + category, true);
+            assertEquals(400, invalid.statusCode());
+            assertTrue(invalid.body().contains("category must be 1–80 characters without control characters."),
+                    invalid.body());
+        }
+        assertEquals(401, get("/api/v1/analytics/summary?category=Accessories", false).statusCode());
+    }
+
     private java.util.UUID uploadOverlappingBatches() throws Exception {
         assertEquals(201, upload(CSV).statusCode());
         assertEquals(201, upload("sold_at,sku,category,quantity,unit_price\n"

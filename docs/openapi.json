@@ -338,6 +338,17 @@
               "format": "uuid"
             },
             "description": "Optional import batch UUID. Filters sales before aggregation; an unknown UUID produces zero summary totals or an empty grouped list."
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "description": "Optional case-sensitive exact category match; surrounding whitespace is stripped"
           }
         ],
         "responses": {
