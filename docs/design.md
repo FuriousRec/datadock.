@@ -94,6 +94,12 @@ committed between requests do not shift later pages. Both cursor fields are
 required together, the page size is capped at 100, and a matching descending
 database index keeps the query bounded as the history grows.
 
+A PostgreSQL/HTTP regression seeds imports sharing a microsecond-precision
+timestamp and UUIDs on both sides of Java's signed comparison boundary. It
+checks exact page membership in PostgreSQL UUID order, inserts a newer import
+between requests, verifies the existing cursor finishes without duplicates or
+gaps, and confirms a fresh listing sees the new import.
+
 
 ## Daily analytics
 

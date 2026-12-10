@@ -193,6 +193,56 @@ class ApiIT {
     }
 
     @Test
+    void importHistoryCursorHandlesTimestampTiesAndNewerArrivals() throws Exception {
+        String timestamp = "2026-12-10T12:00:00.123456Z";
+        // PostgreSQL orders UUIDs by unsigned bytes; these cross Java UUID's
+        // signed comparison boundary so an accidental Java re-sort is caught.
+        var descendingIds = java.util.List.of(
+                "ffffffff-ffff-ffff-ffff-ffffffffffff",
+                "80000000-0000-0000-0000-000000000000",
+                "7fffffff-ffff-ffff-ffff-ffffffffffff",
+                "00000000-0000-0000-0000-000000000001");
+        for (int index = 0; index < descendingIds.size(); index++) {
+            seedCursorImport(descendingIds.get(index), Integer.toString(index + 1).repeat(64), timestamp);
+        }
+
+        var first = get("/api/v1/imports?size=3", true);
+        assertEquals(descendingIds.subList(0, 3), importHistoryIds(first));
+
+        String arrivalId = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
+        seedCursorImport(arrivalId, "5".repeat(64), "2026-12-10T13:00:00Z");
+        var second = get("/api/v1/imports?size=3&beforeCreatedAt=" + timestamp
+                + "&beforeId=" + descendingIds.get(2), true);
+        assertEquals(descendingIds.subList(3, 4), importHistoryIds(second));
+        var exhausted = get("/api/v1/imports?size=3&beforeCreatedAt=" + timestamp
+                + "&beforeId=" + descendingIds.get(3), true);
+        assertTrue(importHistoryIds(exhausted).isEmpty(), exhausted.body());
+        assertEquals("[]", exhausted.body());
+        // The new row is real and visible when starting fresh, rather than
+        // absent because the insertion failed or a stale snapshot was reused.
+        var fresh = get("/api/v1/imports?size=1", true);
+        assertEquals(java.util.List.of(arrivalId), importHistoryIds(fresh));
+    }
+
+    private void seedCursorImport(String id, String hash, String createdAt) {
+        var uuid = java.util.UUID.fromString(id);
+        database.update("""
+                INSERT INTO import_batch(id, sha256, row_count, created_at)
+                VALUES (?, ?, 1, ?::timestamptz)
+                """, uuid, hash, createdAt);
+        database.update("""
+                INSERT INTO sale(import_id, sold_at, sku, category, quantity, unit_price)
+                VALUES (?, DATE '2026-12-10', 'CURSOR', 'Test', 1, 1.00)
+                """, uuid);
+    }
+
+    private java.util.List<String> importHistoryIds(HttpResponse<String> response) {
+        assertEquals(200, response.statusCode(), response.body());
+        return java.util.regex.Pattern.compile("\"id\":\"([0-9a-f-]+)\"")
+                .matcher(response.body()).results().map(match -> match.group(1)).toList();
+    }
+
+    @Test
     void returnsDailyAnalyticsInChronologicalOrder() throws Exception {
         assertEquals(201, upload(CSV).statusCode());
 
