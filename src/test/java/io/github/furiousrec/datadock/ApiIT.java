@@ -206,15 +206,15 @@ class ApiIT {
             seedCursorImport(descendingIds.get(index), Integer.toString(index + 1).repeat(64), timestamp);
         }
 
-        var first = get("/api/v1/imports?size=2", true);
-        assertEquals(descendingIds.subList(0, 2), importHistoryIds(first));
+        var first = get("/api/v1/imports?size=3", true);
+        assertEquals(descendingIds.subList(0, 3), importHistoryIds(first));
 
         String arrivalId = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
         seedCursorImport(arrivalId, "5".repeat(64), "2026-12-10T13:00:00Z");
-        var second = get("/api/v1/imports?size=2&beforeCreatedAt=" + timestamp
-                + "&beforeId=" + descendingIds.get(1), true);
-        assertEquals(descendingIds.subList(2, 4), importHistoryIds(second));
-        var exhausted = get("/api/v1/imports?size=2&beforeCreatedAt=" + timestamp
+        var second = get("/api/v1/imports?size=3&beforeCreatedAt=" + timestamp
+                + "&beforeId=" + descendingIds.get(2), true);
+        assertEquals(descendingIds.subList(3, 4), importHistoryIds(second));
+        var exhausted = get("/api/v1/imports?size=3&beforeCreatedAt=" + timestamp
                 + "&beforeId=" + descendingIds.get(3), true);
         assertTrue(importHistoryIds(exhausted).isEmpty(), exhausted.body());
         assertEquals("[]", exhausted.body());
