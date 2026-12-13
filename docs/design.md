@@ -8,6 +8,13 @@ version. It is not a design for arbitrarily large files or high upload concurren
 Multipart parsing can happen before authentication reaches the controller, so the servlet
 upload limits are important; add ingress rate limiting before public high-volume use.
 
+A boundary integration regression uploads exactly 10,000 rows with maximum
+quantity, price, label lengths and date through HTTP into PostgreSQL. It verifies
+all twenty JDBC batches are retained, metadata counts agree, and all four analytics
+routes return exactly EUR 99,999,999,000,000.00 for 100,000,000 units. A companion
+case sends 10,001 rows and verifies a 400 response preserves existing imports,
+sales and duplicate detection. These are correctness checks, not throughput benchmarks.
+
 ## Atomicity and concurrent duplicates
 
 An import transaction inserts the batch row and all sales. A unique SHA-256 constraint on

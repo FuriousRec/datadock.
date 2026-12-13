@@ -369,6 +369,68 @@ class ApiIT {
     }
 
     @Test
+    void importsMaximumRowsAndValuesWithExactRevenueAcrossBatches() throws Exception {
+        String sku = "S".repeat(80);
+        String category = "C".repeat(80);
+        String csv = "sold_at,sku,category,quantity,unit_price\n"
+                + ("9999-12-31," + sku + "," + category + ",10000,999999.99\n")
+                        .repeat(10_000);
+        assertTrue(csv.getBytes(java.nio.charset.StandardCharsets.UTF_8).length < 2 * 1024 * 1024,
+                "This must exercise the row/value limits within the byte limit");
+
+        var imported = upload(csv);
+        assertEquals(201, imported.statusCode(), imported.body());
+        assertTrue(imported.body().contains("\"rows\":10000"), imported.body());
+        assertEquals(10_000, database.queryForObject("SELECT COUNT(*) FROM sale", Integer.class));
+        assertEquals(1, database.queryForObject("SELECT COUNT(*) FROM import_batch", Integer.class));
+        assertEquals(10_000, database.queryForObject("SELECT row_count FROM import_batch", Integer.class));
+        assertEquals(sku, database.queryForObject("SELECT DISTINCT sku FROM sale", String.class));
+        assertEquals(category, database.queryForObject("SELECT DISTINCT category FROM sale", String.class));
+        assertEquals(new BigDecimal("99999999000000.00"), database.queryForObject(
+                "SELECT SUM(quantity * unit_price) FROM sale", BigDecimal.class));
+
+        // 10,000 rows cross twenty 500-row JDBC batches. The total is far beyond
+        // a single row's NUMERIC(8,2), and must retain every cent through HTTP.
+        String scope = "?from=9999-12-31&to=9999-12-31";
+        var summary = get("/api/v1/analytics/summary" + scope, true);
+        assertEquals(200, summary.statusCode());
+        assertEquals("{\"rows\":10000,\"units\":100000000,"
+                + "\"revenue\":99999999000000.00,\"currency\":\"EUR\"}", summary.body());
+        var daily = get("/api/v1/analytics/daily" + scope, true);
+        assertEquals(200, daily.statusCode());
+        assertEquals("[{\"date\":\"9999-12-31\",\"rows\":10000,"
+                + "\"units\":100000000,\"revenue\":99999999000000.00}]", daily.body());
+        var products = get("/api/v1/analytics/products" + scope, true);
+        assertEquals(200, products.statusCode());
+        assertEquals("[{\"sku\":\"" + sku + "\",\"rows\":10000,"
+                + "\"units\":100000000,\"revenue\":99999999000000.00}]", products.body());
+        var categories = get("/api/v1/analytics/categories" + scope, true);
+        assertEquals(200, categories.statusCode());
+        assertEquals("[{\"category\":\"" + category + "\",\"units\":100000000,"
+                + "\"revenue\":99999999000000.00}]", categories.body());
+
+        assertEquals(409, upload(csv).statusCode());
+        assertEquals(10_000, database.queryForObject("SELECT COUNT(*) FROM sale", Integer.class));
+        assertEquals(1, database.queryForObject("SELECT COUNT(*) FROM import_batch", Integer.class));
+    }
+
+    @Test
+    void rejectsOneRowAboveImportLimitWithoutChangingExistingData() throws Exception {
+        assertEquals(201, upload(CSV).statusCode());
+        var originalImports = database.queryForList("SELECT * FROM import_batch ORDER BY id");
+        var originalSales = database.queryForList("SELECT * FROM sale ORDER BY id");
+        String oversized = "sold_at,sku,category,quantity,unit_price\n"
+                + "2026-12-13,LIMIT,Boundary,1,1.00\n".repeat(10_001);
+        var rejected = upload(oversized);
+        assertEquals(400, rejected.statusCode(), rejected.body());
+        assertTrue(rejected.body().contains("Maximum 10000 sales per import"), rejected.body());
+        assertEquals(originalImports,
+                database.queryForList("SELECT * FROM import_batch ORDER BY id"));
+        assertEquals(originalSales, database.queryForList("SELECT * FROM sale ORDER BY id"));
+        assertEquals(409, upload(CSV).statusCode(), "Existing duplicate detection must survive rejection");
+    }
+
+    @Test
     void rejectsInvalidRowsWithoutPartialWrites() throws Exception {
         assertEquals(400, upload(CSV + "2026-09-02,C,Accessories,-1,1\n").statusCode());
         assertEquals(0, database.queryForObject("SELECT COUNT(*) FROM sale", Integer.class));
