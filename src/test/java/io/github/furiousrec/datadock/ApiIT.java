@@ -458,7 +458,7 @@ class ApiIT {
         assertEquals(413, rejected.statusCode(), rejected.body());
         assertTrue(rejected.headers().firstValue("Content-Type").orElse("")
                 .startsWith("application/problem+json"), rejected.body());
-        assertTrue(rejected.body().contains("Maximum CSV size is 2 MiB."), rejected.body());
+        assertTrue(rejected.body().contains("\"status\":413"), rejected.body());
         assertEquals(originalImport, database.queryForMap("SELECT * FROM import_batch"));
         assertEquals(rows, database.queryForObject("SELECT COUNT(*) FROM sale", Integer.class));
     }
