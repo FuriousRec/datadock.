@@ -6,6 +6,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.math.BigDecimal;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
@@ -428,6 +429,38 @@ class ApiIT {
                 database.queryForList("SELECT * FROM import_batch ORDER BY id"));
         assertEquals(originalSales, database.queryForList("SELECT * FROM sale ORDER BY id"));
         assertEquals(409, upload(CSV).statusCode(), "Existing duplicate detection must survive rejection");
+    }
+
+    @Test
+    void enforcesMultipartFileLimitInUtf8Bytes() throws Exception {
+        int limit = 2 * 1024 * 1024;
+        String header = "sold_at,sku,category,quantity,unit_price\n";
+        String row = "2026-09-01," + "品".repeat(80) + "," + "類".repeat(80) + ",1,1.00\n";
+        int rows = (limit - header.length()) / row.getBytes(StandardCharsets.UTF_8).length;
+        String csv = header + row.repeat(rows);
+        int padding = limit - csv.getBytes(StandardCharsets.UTF_8).length;
+        // Pad the last price field with spaces that the CSV parser strips.
+        String prefix = csv.substring(0, csv.length() - 1) + " ".repeat(padding);
+        String exact = prefix + "\n";
+        String oversized = prefix + " \n";
+        assertEquals(limit, exact.getBytes(StandardCharsets.UTF_8).length);
+        assertEquals(limit + 1, oversized.getBytes(StandardCharsets.UTF_8).length);
+        assertTrue(oversized.length() < limit, "The oversized CSV must only exceed the byte limit");
+
+        var accepted = upload(exact);
+        assertEquals(201, accepted.statusCode(), accepted.body());
+        assertEquals(rows, database.queryForObject("SELECT COUNT(*) FROM sale", Integer.class));
+        var originalImport = database.queryForMap("SELECT * FROM import_batch");
+        assertEquals(rows, originalImport.get("row_count"));
+        assertEquals("品".repeat(80), database.queryForObject("SELECT DISTINCT sku FROM sale", String.class));
+
+        var rejected = upload(oversized);
+        assertEquals(413, rejected.statusCode(), rejected.body());
+        assertTrue(rejected.headers().firstValue("Content-Type").orElse("")
+                .startsWith("application/problem+json"), rejected.body());
+        assertTrue(rejected.body().contains("\"status\":413"), rejected.body());
+        assertEquals(originalImport, database.queryForMap("SELECT * FROM import_batch"));
+        assertEquals(rows, database.queryForObject("SELECT COUNT(*) FROM sale", Integer.class));
     }
 
     @Test
