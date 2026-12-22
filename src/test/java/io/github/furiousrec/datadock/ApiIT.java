@@ -547,6 +547,51 @@ class ApiIT {
     }
 
     @Test
+    void skuFilterCombinesWithOtherFiltersBeforeBothPaginationModes() throws Exception {
+        String header = "sold_at,sku,category,quantity,unit_price\n";
+        String sku = "Café+O'Neil";
+        assertEquals(201, upload(header
+                + "2026-09-01," + sku + ",Accessories,1,1.00\n"
+                + "2026-09-01,Other,Accessories,9,1.00\n"
+                + "2026-09-01," + sku + ",Accessories,2,1.00\n"
+                + "2026-09-01," + sku + ",Displays,3,1.00\n"
+                + "2026-09-02," + sku + ",Accessories,4,1.00\n").statusCode());
+        var importId = database.queryForObject("SELECT id FROM import_batch", java.util.UUID.class);
+        assertEquals(201, upload(header + "2026-09-01," + sku + ",Accessories,5,1.00\n").statusCode());
+        long firstId = database.queryForObject(
+                "SELECT id FROM sale WHERE import_id = ? AND sku = ? AND quantity = 1",
+                Long.class, importId, sku);
+        String query = "/api/v1/sales?from=2026-09-01&to=2026-09-01&category=Accessories"
+                + "&sku=" + java.net.URLEncoder.encode(" " + sku + " ", StandardCharsets.UTF_8)
+                + "&importId=" + importId + "&size=1";
+        var first = get(query, true);
+        assertEquals(200, first.statusCode());
+        assertTrue(first.body().contains("\"id\":" + firstId + ","), first.body());
+        var second = get(query + "&page=1", true);
+        assertEquals(200, second.statusCode());
+        assertTrue(second.body().contains("\"quantity\":2,"), second.body());
+        var cursor = get(query + "&afterSoldAt=2026-09-01&afterId=" + firstId, true);
+        assertEquals(200, cursor.statusCode());
+        assertEquals(second.body(), cursor.body());
+        var end = get(query + "&page=2", true);
+        assertEquals(200, end.statusCode());
+        assertEquals("[]", end.body());
+    }
+
+    @Test
+    void skuFilterRequiresAnExactCaseSensitiveLabel() throws Exception {
+        assertEquals(201, upload(CSV).statusCode());
+        for (String unmatched : java.util.List.of("a", "AA", "Missing")) {
+            var response = get("/api/v1/sales?sku=" + unmatched, true);
+            assertEquals(200, response.statusCode());
+            assertEquals("[]", response.body());
+        }
+        for (String invalid : java.util.List.of("%20", "x".repeat(81), "A%09B")) {
+            assertEquals(400, get("/api/v1/sales?sku=" + invalid, true).statusCode());
+        }
+    }
+
+    @Test
     void filtersSalesByImportWithoutMixingOverlappingUploads() throws Exception {
         var importId = uploadOverlappingBatches();
         var otherImportId = database.queryForObject(
