@@ -80,7 +80,7 @@ years and reversed ranges return `400` before querying the database.
 | POST | /api/v1/imports | Multipart upload using the field `file`; returns import UUID, row count and SHA-256 |
 | GET | /api/v1/imports | Newest-first import history with `size` and optional `beforeCreatedAt` + `beforeId` cursor |
 | GET | /api/v1/imports/{id} | Resolve an import UUID to its row count, SHA-256 and creation timestamp |
-| GET | /api/v1/sales | `from`, `to`, optional exact `category` and `importId`, `page`/`size`, or stable `afterSoldAt` + `afterId` cursor |
+| GET | /api/v1/sales | `from`, `to`, optional exact `category`, exact `sku` and `importId`, `page`/`size`, or stable `afterSoldAt` + `afterId` cursor |
 | GET | /api/v1/analytics/summary | Row count, total units and EUR revenue for `from` / `to`, optionally filtered by exact `category` |
 | GET | /api/v1/analytics/daily | Chronological daily rows, units and EUR revenue for `from` / `to`, optionally filtered by exact `category` |
 | GET | /api/v1/analytics/products | Top SKUs by exact EUR revenue for `from` / `to`, with optional exact `category` and bounded `limit` |
@@ -92,6 +92,11 @@ years and reversed ranges return `400` before querying the database.
 Offset pagination remains available for simple browsing. For stable traversal while imports
 continue, send the last row's `soldAt` and `id` as `afterSoldAt` and `afterId`.
 Cursor fields must be supplied together; cursor requests use `page=0`.
+
+To inspect rows behind a product ranking, pass its SKU to `/api/v1/sales?sku=KB-100`.
+The match is exact and case-sensitive after trimming surrounding whitespace.
+SKU filters must contain 1–80 characters with no control characters. They combine
+with date, category and import filters before either pagination mode applies.
 
 To audit one upload, use `/api/v1/sales?importId=<UUID>` with the ID returned
 by `POST /api/v1/imports` or import history. The filter combines with dates,

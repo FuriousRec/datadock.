@@ -119,7 +119,7 @@ public class SalesService {
 
     @Transactional(readOnly = true)
     public List<SaleView> sales(
-            LocalDate from, LocalDate to, String category, UUID importId,
+            LocalDate from, LocalDate to, String category, String sku, UUID importId,
             LocalDate afterSoldAt, Long afterId, int page, int size) {
         checkRange(from, to);
         if (page < 0 || page > 1_000_000 || size < 1 || size > 100) {
@@ -137,7 +137,9 @@ public class SalesService {
                     "cursor must be inside the date range with afterId >= 1 and page = 0.");
         }
 
-        String categoryFilter = normalizeCategory(category);
+        String categoryFilter = normalizeFilter(category, "category");
+        String skuFilter = normalizeFilter(sku, "sku");
+        String skuClause = skuFilter == null ? "" : " AND sku = ?";
         String categoryClause = categoryFilter == null ? "" : " AND category = ?";
         String importClause = importId == null ? "" : " AND import_id = ?";
         String cursorClause = hasCursor ? " AND (sold_at, id) > (?, ?)" : "";
@@ -146,6 +148,7 @@ public class SalesService {
         parameters.add(from);
         parameters.add(to);
         if (categoryFilter != null) parameters.add(categoryFilter);
+        if (skuFilter != null) parameters.add(skuFilter);
         if (importId != null) parameters.add(importId);
         if (hasCursor) {
             parameters.add(afterSoldAt);
@@ -156,9 +159,9 @@ public class SalesService {
 
         return database.query("""
                 SELECT id, import_id, sold_at, sku, category, quantity, unit_price
-                FROM sale WHERE sold_at BETWEEN ? AND ?%s%s%s
+                FROM sale WHERE sold_at BETWEEN ? AND ?%s%s%s%s
                 ORDER BY sold_at, id%s
-                """.formatted(categoryClause, importClause, cursorClause, paginationClause),
+                """.formatted(categoryClause, skuClause, importClause, cursorClause, paginationClause),
                 (row, index) -> new SaleView(row.getLong("id"),
                         row.getObject("import_id", UUID.class),
                         row.getObject("sold_at", LocalDate.class),
@@ -170,7 +173,7 @@ public class SalesService {
     @Transactional(readOnly = true)
     public Summary summary(LocalDate from, LocalDate to, String category, UUID importId) {
         checkRange(from, to);
-        String categoryFilter = normalizeCategory(category);
+        String categoryFilter = normalizeFilter(category, "category");
         String categoryClause = categoryFilter == null ? "" : " AND category = ?";
         String importClause = importId == null ? "" : " AND import_id = ?";
         List<Object> parameters = new ArrayList<>();
@@ -193,7 +196,7 @@ public class SalesService {
             String category,
             UUID importId) {
         checkRange(from, to);
-        String categoryFilter = normalizeCategory(category);
+        String categoryFilter = normalizeFilter(category, "category");
         String categoryClause = categoryFilter == null ? "" : " AND category = ?";
         String importClause = importId == null ? "" : " AND import_id = ?";
         List<Object> parameters = new ArrayList<>();
@@ -243,7 +246,7 @@ public class SalesService {
             throw new IllegalArgumentException("limit must be 1–100.");
         }
 
-        String categoryFilter = normalizeCategory(category);
+        String categoryFilter = normalizeFilter(category, "category");
         String categoryClause = categoryFilter == null ? "" : " AND category = ?";
         String importClause = importId == null ? "" : " AND import_id = ?";
         List<Object> parameters = new ArrayList<>();
@@ -267,13 +270,13 @@ public class SalesService {
                 parameters.toArray());
     }
 
-    private static String normalizeCategory(String category) {
-        if (category == null) return null;
-        String clean = category.strip();
+    private static String normalizeFilter(String value, String parameter) {
+        if (value == null) return null;
+        String clean = value.strip();
         if (clean.isEmpty() || clean.length() > 80
                 || clean.chars().anyMatch(Character::isISOControl)) {
             throw new IllegalArgumentException(
-                    "category must be 1–80 characters without control characters.");
+                    parameter + " must be 1–80 characters without control characters.");
         }
         return clean;
     }

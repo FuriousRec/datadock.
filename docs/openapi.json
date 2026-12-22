@@ -219,6 +219,17 @@
             "description": "Optional case-sensitive exact category match; surrounding whitespace is stripped"
           },
           {
+            "name": "sku",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "description": "Optional exact, case-sensitive SKU match. Surrounding whitespace is stripped. Control characters are invalid."
+          },
+          {
             "name": "page",
             "in": "query",
             "schema": {
