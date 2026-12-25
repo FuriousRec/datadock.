@@ -837,6 +837,49 @@ class ApiIT {
         assertEquals(200, get("/actuator/health", false).statusCode());
     }
 
+    @Test
+    void unauthorizedMultipartUploadsCannotChangePersistedSalesOrImportHistory() throws Exception {
+        assertEquals(201, upload(CSV).statusCode());
+        String freshCsv = CSV.replace("Accessories", "Unauthorized");
+        // Include absent, empty, short, same-length wrong, prefix and suffix keys.
+        String[] invalidKeys = {null, "", "wrong", "x".repeat(KEY.length()),
+                KEY + "suffix", "prefix" + KEY};
+        for (String suppliedKey : invalidKeys) {
+            var response = upload(freshCsv, suppliedKey);
+            assertEquals(401, response.statusCode(), response.body());
+            assertTrue(response.headers().firstValue("Content-Type").orElse("")
+                    .startsWith("application/problem+json"));
+            var problem = new tools.jackson.databind.ObjectMapper().readTree(response.body());
+            assertEquals(401, problem.path("status").asInt());
+            assertEquals("Unauthorized", problem.path("title").asText());
+            assertFalse(response.body().contains(KEY), "Responses must not expose the expected key");
+            assertEquals(1, database.queryForObject("SELECT COUNT(*) FROM import_batch", Integer.class));
+            assertEquals(2, database.queryForObject("SELECT COUNT(*) FROM sale", Integer.class));
+            assertEquals(new BigDecimal("298.80"), database.queryForObject(
+                    "SELECT SUM(quantity * unit_price) FROM sale", BigDecimal.class));
+        }
+        // Authentication failures must not reserve the CSV hash or poison retries.
+        assertEquals(201, upload(freshCsv).statusCode());
+        assertEquals(2, database.queryForObject("SELECT COUNT(*) FROM import_batch", Integer.class));
+        assertEquals(4, database.queryForObject("SELECT COUNT(*) FROM sale", Integer.class));
+    }
+
+    @Test
+    void wrongApiKeysCannotReadSalesAnalyticsOrImportHistory() throws Exception {
+        assertEquals(201, upload(CSV).statusCode());
+        for (String path : java.util.List.of("/api/v1/sales", "/api/v1/imports",
+                "/api/v1/analytics/summary", "/api/v1/analytics/daily",
+                "/api/v1/analytics/categories", "/api/v1/analytics/products")) {
+            var response = client.send(HttpRequest.newBuilder(uri(path))
+                    .header("X-API-Key", "x".repeat(KEY.length())).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertEquals(401, response.statusCode(), path);
+            assertFalse(response.body().contains("Accessories"), response.body());
+            assertFalse(response.body().contains(KEY), response.body());
+        }
+        assertEquals(200, get("/actuator/health", false).statusCode());
+    }
+
     private int uploadUnchecked(String csv) {
         try {
             return upload(csv).statusCode();
@@ -846,14 +889,19 @@ class ApiIT {
     }
 
     private HttpResponse<String> upload(String csv) throws Exception {
+        return upload(csv, KEY);
+    }
+
+    private HttpResponse<String> upload(String csv, String suppliedKey) throws Exception {
         String boundary = "DataDockTestBoundary";
         String body = "--" + boundary + "\r\n"
                 + "Content-Disposition: form-data; name=\"file\"; filename=\"sales.csv\"\r\n"
                 + "Content-Type: text/csv\r\n\r\n" + csv + "\r\n--" + boundary + "--\r\n";
-        return client.send(HttpRequest.newBuilder(uri("/api/v1/imports"))
-                .header("X-API-Key", KEY)
+        var request = HttpRequest.newBuilder(uri("/api/v1/imports"))
                 .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-                .POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+                .POST(HttpRequest.BodyPublishers.ofString(body));
+        if (suppliedKey != null) request.header("X-API-Key", suppliedKey);
+        return client.send(request.build(),
                 HttpResponse.BodyHandlers.ofString());
     }
 
