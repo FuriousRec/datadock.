@@ -880,6 +880,58 @@ class ApiIT {
         assertEquals(200, get("/actuator/health", false).statusCode());
     }
 
+    @Test
+    void quotedBomCsvRoundTripsThroughPersistenceFiltersAndAnalytics() throws Exception {
+        String sku = "Café, \"Large\"+";
+        String category = "Gear, \"Premium\" & +";
+        String csv = "\uFEFFsold_at,sku,category,quantity,unit_price\r\n"
+                + "\"2026-09-01\",\" Café, \"\"Large\"\"+ \",\" Gear, \"\"Premium\"\" & + \",2,12.50\r\n";
+        var imported = upload(csv);
+        assertEquals(201, imported.statusCode(), imported.body());
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        String importId = mapper.readTree(imported.body()).path("id").asText();
+        assertEquals(sku, database.queryForObject("SELECT sku FROM sale", String.class));
+        assertEquals(category, database.queryForObject("SELECT category FROM sale", String.class));
+        String scope = "importId=" + importId + "&category="
+                + java.net.URLEncoder.encode(category, StandardCharsets.UTF_8);
+        var sales = get("/api/v1/sales?" + scope + "&sku="
+                + java.net.URLEncoder.encode(sku, StandardCharsets.UTF_8), true);
+        assertEquals(200, sales.statusCode(), sales.body());
+        var rows = mapper.readTree(sales.body());
+        assertEquals(1, rows.size());
+        assertEquals(sku, rows.get(0).path("sku").asText());
+        assertEquals(category, rows.get(0).path("category").asText());
+        assertEquals("2026-09-01", rows.get(0).path("soldAt").asText());
+        var summary = get("/api/v1/analytics/summary?" + scope, true);
+        assertEquals(200, summary.statusCode(), summary.body());
+        var totals = mapper.readTree(summary.body());
+        assertEquals(1, totals.path("rows").asInt());
+        assertEquals(2, totals.path("units").asInt());
+        assertEquals(0, new BigDecimal("25.00").compareTo(totals.path("revenue").decimalValue()));
+        var products = get("/api/v1/analytics/products?" + scope, true);
+        assertEquals(200, products.statusCode(), products.body());
+        assertEquals(sku, mapper.readTree(products.body()).get(0).path("sku").asText());
+        assertEquals(409, upload(csv).statusCode());
+        assertEquals(1, database.queryForObject("SELECT COUNT(*) FROM sale", Integer.class));
+    }
+
+    @Test
+    void quotedMultilineLabelRejectionPreservesExistingImport() throws Exception {
+        assertEquals(201, upload(CSV).statusCode());
+        String invalid = "sold_at,sku,category,quantity,unit_price\r\n"
+                + "2026-09-03,valid,Accessories,1,10.00\r\n"
+                + "2026-09-04,\"two\r\nlines\",Accessories,1,10.00\r\n";
+        var rejected = upload(invalid);
+        assertEquals(400, rejected.statusCode(), rejected.body());
+        assertEquals(1, database.queryForObject("SELECT COUNT(*) FROM import_batch", Integer.class));
+        assertEquals(2, database.queryForObject("SELECT COUNT(*) FROM sale", Integer.class));
+        assertEquals(new BigDecimal("298.80"), database.queryForObject(
+                "SELECT SUM(quantity * unit_price) FROM sale", BigDecimal.class));
+        assertEquals(409, upload(CSV).statusCode());
+        assertEquals(201, upload(invalid.replace("two\r\nlines", "two lines")).statusCode());
+        assertEquals(4, database.queryForObject("SELECT COUNT(*) FROM sale", Integer.class));
+    }
+
     private int uploadUnchecked(String csv) {
         try {
             return upload(csv).statusCode();
